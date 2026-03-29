@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영천시 동네 체육시설 현황</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --bg-color: #f4f7f6;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .stats {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card h3 {
+            margin-top: 0;
+            color: var(--accent-color);
+            font-size: 1.2em;
+        }
+
+        .card p {
+            margin: 8px 0;
+            font-size: 0.95em;
+            line-height: 1.4;
+        }
+
+        .label {
+            font-weight: bold;
+            color: #7f8c8d;
+            display: inline-block;
+            width: 70px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #666;
+        }
+
+        .error-msg {
+            background: #fde8e8;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🏟️ 영천시 동네 체육시설 안내</h1>
+        <p>우리 동네의 운동기구, 공원, 산책로 정보를 확인하세요.</p>
+    </header>
+
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="시설명 또는 주소를 입력하세요 (예: 망정동, 공원)">
+    </div>
+
+    <div class="stats" id="infoText">데이터를 불러오는 중입니다...</div>
+    
+    <div id="loading" class="loading">⏳ 정보를 가져오고 있습니다...</div>
+    <div id="cardGrid" class="card-grid"></div>
+</div>
+
+<script>
+    const API_KEY = 'eaa76c146cf0d0ad6adb733c6208d108ea5564be3b9de7c629d7c3279eb7c0d1'; // 제공해주신 인증키
+    const API_URL = `https://apis.data.go.kr/5100000/YeongcheonPublicsportsfacility/getResult?serviceKey=${API_KEY}&type=json&numOfRows=100&pageNo=1`;
+
+    let facilityData = [];
+
+    // 데이터 불러오기
+    async function fetchData() {
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) throw new Error('데이터를 불러오는데 실패했습니다.');
+            
+            const data = await response.json();
+            // 공공데이터 포털의 JSON 구조에 따라 수정 (items 경로 확인 필요)
+            facilityData = data.response.body.items || [];
+            
+            displayData(facilityData);
+            document.getElementById('loading').style.display = 'none';
+        } catch (error) {
+            console.error(error);
+            document.getElementById('loading').innerHTML = `
+                <div class="error-msg">
+                    데이터를 불러올 수 없습니다. 브라우저의 CORS 차단 확인 또는 API 키 활성화 상태를 확인해주세요.
+                </div>`;
+        }
+    }
+
+    // 화면에 데이터 표시
+    function displayData(data) {
+        const grid = document.getElementById('cardGrid');
+        const infoText = document.getElementById('infoText');
+        grid.innerHTML = '';
+        
+        if (data.length === 0) {
+            infoText.innerText = "검색 결과가 없습니다.";
+            return;
+        }
+
+        infoText.innerText = `총 ${data.length}개의 시설이 검색되었습니다.`;
+
+        data.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <h3>${item.facility_nm || '시설명 정보 없음'}</h3>
+                <p><span class="label">📍 주소</span> ${item.addr || '정보 없음'}</p>
+                <p><span class="label">🏗️ 분류</span> ${item.facility_div || '체육시설'}</p>
+                <p><span class="label">📅 관리</span> 영천시 새마을체육과</p>
+                ${item.lat && item.lot ? `<p><small style="color:#aaa">좌표: ${item.lat}, ${item.lot}</small></p>` : ''}
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    // 검색 기능
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+        const keyword = e.target.value.toLowerCase();
+        const filtered = facilityData.filter(item => 
+            (item.facility_nm && item.facility_nm.toLowerCase().includes(keyword)) ||
+            (item.addr && item.addr.toLowerCase().includes(keyword))
+        );
+        displayData(filtered);
+    });
+
+    // 실행
+    fetchData();
+</script>
+
+</body>
+</html>
